@@ -166,7 +166,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #dcad6f; outline-offs
 .ticket:hover .ticket-visual, .ticket:focus-visible .ticket-visual {
   filter: drop-shadow(4px 7px 5px #140a068c) drop-shadow(13px 19px 13px #1c100c85);
 }
-.paper-surface, .ticket-underlay, .paper-back {
+.stock, .ticket-underlay, .paper-back {
   overflow: hidden;
   mask:
     linear-gradient(#000, #000) center / 100% calc(100% - var(--tooth) * 2) no-repeat,
@@ -174,11 +174,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid #dcad6f; outline-offs
     conic-gradient(from -45deg at 50% 100%, #000 0 90deg, transparent 90deg) bottom left / calc(var(--tooth) * 2) var(--tooth) repeat-x;
 }
 .stock {
-  display: flex;
-  flex: 1;
-  position: relative;
-}
-.paper-surface {
   position: relative;
   isolation: isolate;
   display: flex;
@@ -189,39 +184,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid #dcad6f; outline-offs
   padding: clamp(22px, 3vw, 32px) 22px 24px;
   background: var(--paper);
 }
-.paper-fold, .paper-scuffs {
+.stock::after {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-.paper-fold {
   z-index: 1;
-  transform: scale(var(--fold-x, 1), var(--fold-y, 1));
-  opacity: var(--fold-strength, 1);
-  mix-blend-mode: multiply;
-  background: url("./paper-fold-shade.webp") center / 100% 100%;
-}
-.paper-fold-light {
-  z-index: 2;
-  mix-blend-mode: screen;
-  background-image: url("./paper-fold-light.webp");
-}
-.paper-scuffs { z-index: 2; mix-blend-mode: multiply; }
-.paper-surface::before {
-  position: absolute;
-  z-index: 3;
-  inset: 0;
-  content: "";
-  opacity: .035;
-  pointer-events: none;
-  mix-blend-mode: multiply;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 150'%3E%3Cfilter id='grain' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath d='M0 0h150v150H0z' filter='url(%23grain)'/%3E%3C/svg%3E") 0 0 / 150px 150px repeat;
-}
-.paper-surface::after {
-  position: absolute;
-  z-index: 4;
   inset: 0;
   content: "";
   opacity: 0;
@@ -230,7 +195,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #dcad6f; outline-offs
     linear-gradient(136deg, transparent 50%, #7c49251f);
   transition: opacity .22s ease;
 }
-.ticket.is-lit .paper-surface::after { opacity: 1; }
+.ticket.is-lit .stock::after { opacity: 1; }
 .ticket-underlay, .paper-back { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
 .is-peeling .ticket-underlay, .is-peeling .paper-back { visibility: visible; }
 .ticket-underlay {
@@ -361,7 +326,7 @@ dialog[open] { animation: unfold .34s ease-out both; transform-origin: 50% 0; }
   .node-name { font-size: 27px; }
 }
 @media (max-width: 320px) {
-  .paper-surface { padding-inline: 16px; }
+  .stock { padding-inline: 16px; }
   .stat-label, .stat-value, .receipt-status { font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {

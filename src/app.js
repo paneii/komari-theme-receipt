@@ -50,47 +50,6 @@ function drawBarcode(canvas) {
   }
 }
 
-function drawPaperCreases(ticket, nodeId) {
-  let seed = 2166136261;
-  for (const char of nodeId) seed = Math.imul(seed ^ char.codePointAt(0), 16777619);
-  const random = randomSource(seed);
-  const surface = ticket.querySelector('.paper-surface');
-  const mirrorX = random() < .5;
-  const mirrorY = random() < .5;
-  surface.style.setProperty('--fold-x', mirrorX ? '-1' : '1');
-  surface.style.setProperty('--fold-y', mirrorY ? '-1' : '1');
-  surface.style.setProperty('--fold-strength', (.90 + random() * .10).toFixed(3));
-
-  // The paper edge lifts inward at the folds visible in the reference texture.
-  const outline = [
-    [0, 0], [100, 0], [100, 24], [98.7, 28], [100, 32], [100, 47], [99.2, 50],
-    [100, 55], [100, 72], [99.1, 75], [100, 80], [100, 100], [0, 100], [0, 74],
-    [1.1, 68], [0, 65], [0, 54], [1.2, 50], [0, 46], [0, 15], [.75, 12], [0, 7],
-  ];
-  surface.style.clipPath = 'polygon(' + outline.map(([x, y]) =>
-    (mirrorX ? 100 - x : x) + '% ' + (mirrorY ? 100 - y : y) + '%').join(', ') + ')';
-
-  const canvas = ticket.querySelector('.paper-scuffs');
-  const context = canvas.getContext('2d');
-  const { width, height } = canvas;
-  const corners = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
-  const count = 1 + Math.floor(random() * 2);
-  context.lineCap = 'round';
-  context.lineWidth = 1;
-  for (let index = 0; index < count; index++) {
-    const [[sx, sy]] = corners.splice(Math.floor(random() * corners.length), 1);
-    const x = (sx < 0 ? width : 0) + sx * (17 + random() * 16);
-    const y = (sy < 0 ? height : 0) + sy * (16 + random() * 13);
-    const end = [x + sx * (13 + random() * 17), y + sy * (4 + random() * 8)];
-    const scratch = context.createLinearGradient(x, y, ...end);
-    scratch.addColorStop(0, '#544d4300');
-    scratch.addColorStop(.37, '#544d4328');
-    scratch.addColorStop(1, '#544d4300');
-    context.strokeStyle = scratch;
-    line(context, [x, y], end);
-  }
-}
-
 function drawIcons() {
   const mark = document.querySelector('#mark').getContext('2d');
   mark.clearRect(0, 0, 48, 48);
@@ -369,7 +328,6 @@ function renderCards() {
       entry = { ticket, node: null };
       cards.set(node.id, entry);
       ticket.querySelector('.barcode').dataset.seed = index + 1;
-      drawPaperCreases(ticket, node.id);
       connectTicket(ticket, () => entry.node);
       drawBarcode(ticket.querySelector('.barcode'));
     }
