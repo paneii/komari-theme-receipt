@@ -50,6 +50,32 @@ function drawBarcode(canvas) {
   }
 }
 
+let nextPaperFilter = 0;
+
+function warpPaper(ticket, map) {
+  const namespace = 'http://www.w3.org/2000/svg';
+  function svgElement(name, attributes) {
+    const element = document.createElementNS(namespace, name);
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+    return element;
+  }
+  const region = { x: '-.06', y: '-.06', width: '1.12', height: '1.12' };
+  const id = 'receipt-paper-' + nextPaperFilter++;
+  const svg = svgElement('svg', { class: 'paper-filter', 'aria-hidden': 'true' });
+  const filter = svgElement('filter', {
+    ...region, id, primitiveUnits: 'objectBoundingBox', 'color-interpolation-filters': 'sRGB',
+  });
+  filter.append(
+    svgElement('feImage', { ...region, href: map.toDataURL(), preserveAspectRatio: 'none', result: 'fold-map' }),
+    svgElement('feDisplacementMap', {
+      ...region, in: 'SourceGraphic', in2: 'fold-map', scale: '.04', xChannelSelector: 'R', yChannelSelector: 'G',
+    }),
+  );
+  svg.append(filter);
+  ticket.append(svg);
+  ticket.querySelector('.stock').style.filter = 'url(#' + id + ')';
+}
+
 function drawPaperCreases(ticket, nodeId) {
   let seed = 2166136261;
   for (const char of nodeId) {
@@ -61,11 +87,12 @@ function drawPaperCreases(ticket, nodeId) {
   const { width, height } = shadow;
   const shadowContext = shadow.getContext('2d');
   const lightContext = light.getContext('2d');
-  const count = 1 + Math.floor(random() * 3);
-  const bands = [0, 1, 2, 3];
+  const count = 1 + Math.floor(random() * 2);
+  const folds = [];
   const strip = document.createElement('canvas');
   const surface = strip.getContext('2d');
   const profile = (offset, radius) => Math.exp(-((offset / radius) ** 2));
+  const curve = (fold, along) => Math.sin(Math.PI * along) * fold.curl;
 
   function edgeDistance(x, y, dx, dy) {
     const side = dx < 0 ? -x : width - x;
@@ -89,7 +116,6 @@ function drawPaperCreases(ticket, nodeId) {
     const shadows = surface.createImageData(columns, rows);
     const highlights = surface.createImageData(columns, rows);
     const phase = random() * Math.PI * 2;
-    const pressurePoint = .19 + random() * .58;
     const grooveWidth = 1.15 + random() * 1.25;
     const incidentLight = Math.cos(fold.angle - .64);
     const lightSide = incidentLight < 0 ? -1 : 1;
@@ -97,29 +123,22 @@ function drawPaperCreases(ticket, nodeId) {
 
     for (let col = 0; col < columns; col++) {
       const along = col / (columns - 1);
-      const startTip = fold.openStart ? Infinity : col;
-      const endTip = fold.openEnd ? Infinity : columns - 1 - col;
-      const tipDistance = Math.min(startTip, endTip);
-      const taper = .16 + .84 * Math.min(1, tipDistance / 20);
-      const pressure = Math.min(1, tipDistance / 4) *
-        (.47 + .53 * profile(along - pressurePoint, .27)) *
+      const pressure = (.56 + .44 * profile(along - fold.pressurePoint, .32)) *
         (1 + .13 * Math.sin(along * 38 + phase) + .06 * Math.sin(along * 97 + phase));
-      const tipCurl = (Math.max(0, 1 - startTip / 21) - Math.max(0, 1 - endTip / 21)) * 5;
-      const bend = Math.sin(Math.PI * along) * fold.curl;
-      const center = rows / 2 + bend + tipCurl + .85 * Math.sin(along * 27 + phase);
-      const trench = Math.max(.48, grooveWidth * taper * (.78 + pressure * .7));
-      const shoulder = 4 + taper * (5 + pressure * 11);
+      const center = rows / 2 + curve(fold, along) + .85 * Math.sin(along * 27 + phase);
+      const trench = grooveWidth * (.78 + pressure * .7);
+      const shoulder = 17 + pressure * 15;
 
       for (let row = 0; row < rows; row++) {
         const cross = (row - center) * lightSide;
         const cut = profile(cross, trench);
         const softShadow = profile(cross - shoulder * .75, shoulder * .86);
-        const narrowRidge = profile(cross + trench * 1.22, .68 + taper * .46);
+        const narrowRidge = profile(cross + trench * 1.22, 1.08);
         const raisedPaper = profile(cross + shoulder * .42, shoulder * .52);
         const fiber = (randomFiber() - .5) * (.10 * cut + .035 * narrowRidge);
         const strength = fold.depth * pressure;
-        const shade = strength * (.29 * cut + .115 * softShadow + fiber);
-        const shine = strength * ((.25 + .15 * Math.abs(incidentLight)) * narrowRidge + .08 * raisedPaper);
+        const shade = strength * (.13 * cut + .128 * softShadow + fiber);
+        const shine = strength * ((.46 + .15 * Math.abs(incidentLight)) * narrowRidge + .09 * raisedPaper);
         const pixel = (row * columns + col) * 4;
         const shadowAlpha = Math.round(shade * 255);
         const lightAlpha = Math.round(shine * 255);
@@ -142,31 +161,70 @@ function drawPaperCreases(ticket, nodeId) {
   }
 
   for (let index = 0; index < count; index++) {
-    const [band] = bands.splice(Math.floor(random() * bands.length), 1);
-    const x = width * (.17 + random() * .66);
-    const y = height * ((band + .2 + random() * .6) / 4);
-    const angle = (random() - .5) * Math.PI * .87;
-    const length = width * (.42 + random() * .64);
-    const depth = .75 + random() * .49;
-    const curl = (random() - .5) * 29;
-    const openStart = random() < .48;
-    const openEnd = random() < .48;
+    const x = width * (.43 + random() * .14);
+    const y = height * (index === 0 ? .28 + random() * .22 : .66 + random() * .14);
+    const angle = (random() - .5) * Math.PI * (index === 0 ? .50 : .84);
     const dx = Math.cos(angle);
     const dy = Math.sin(angle);
-    const before = openStart ? edgeDistance(x, y, -dx, -dy) + 24 : length / 2;
-    const after = openEnd ? edgeDistance(x, y, dx, dy) + 24 : length / 2;
-    pressIntoPaper({ x, y, angle, before, after, depth, curl, openStart, openEnd });
+    const fold = {
+      x, y, angle, dx, dy,
+      before: edgeDistance(x, y, -dx, -dy) + 45,
+      after: edgeDistance(x, y, dx, dy) + 45,
+      depth: .68 + random() * .22,
+      curl: (random() - .5) * 26,
+      pressurePoint: .28 + random() * .44,
+    };
+    folds.push(fold);
+    pressIntoPaper(fold);
+  }
 
-    if (random() < .56) {
-      const along = (random() - .5) * length * .4;
-      const extent = length * (.1 + random() * .12);
-      pressIntoPaper({
-        x: x + dx * along, y: y + dy * along,
-        angle: angle + (random() - .5) * 1.05,
-        before: extent, after: extent, depth: depth * .38, curl: -curl * .32,
-      });
+  const corners = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
+  const scratches = 1 + Math.floor(random() * 2);
+  shadowContext.lineCap = 'round';
+  for (let index = 0; index < scratches; index++) {
+    const [[sx, sy]] = corners.splice(Math.floor(random() * corners.length), 1);
+    const x = (sx < 0 ? width : 0) + sx * (16 + random() * 17);
+    const y = (sy < 0 ? height : 0) + sy * (19 + random() * 15);
+    const end = [x + sx * (12 + random() * 19), y + sy * (4 + random() * 10)];
+    const scratch = shadowContext.createLinearGradient(x, y, ...end);
+    scratch.addColorStop(0, '#544d4300');
+    scratch.addColorStop(.37, '#544d4346');
+    scratch.addColorStop(1, '#544d4300');
+    shadowContext.strokeStyle = scratch;
+    shadowContext.lineWidth = 1.05;
+    line(shadowContext, [x, y], end);
+  }
+
+  const map = document.createElement('canvas');
+  map.width = 90;
+  map.height = 174;
+  const mapContext = map.getContext('2d');
+  const offsets = mapContext.createImageData(map.width, map.height);
+  // Displace the rendered paper and ink together, including the serrated edges.
+  for (let row = 0; row < map.height; row++) {
+    const y = height * ((row + .5) / map.height * 1.12 - .06);
+    for (let col = 0; col < map.width; col++) {
+      const x = width * ((col + .5) / map.width * 1.12 - .06);
+      let offsetX = 0;
+      let offsetY = 0;
+      for (const fold of folds) {
+        const rx = x - fold.x;
+        const ry = y - fold.y;
+        const along = (rx * fold.dx + ry * fold.dy + fold.before) / (fold.before + fold.after);
+        const normal = ry * fold.dx - rx * fold.dy - curve(fold, along);
+        const lip = profile(normal, 16);
+        const lift = fold.depth * (7 * Math.tanh(normal / 14) * profile(normal, 69) + 3.5 * lip);
+        offsetX += lift * -fold.dy - (x / width - .5) * 10 * lip * fold.depth;
+        offsetY += lift * fold.dx - (y / height - .5) * 10 * lip * fold.depth;
+      }
+      const pixel = (row * map.width + col) * 4;
+      offsets.data[pixel] = Math.round(127.5 + 255 * offsetX / (.04 * width));
+      offsets.data[pixel + 1] = Math.round(127.5 + 255 * offsetY / (.04 * height));
+      offsets.data[pixel + 3] = 255;
     }
   }
+  mapContext.putImageData(offsets, 0, 0);
+  warpPaper(ticket, map);
 }
 
 function drawIcons() {
