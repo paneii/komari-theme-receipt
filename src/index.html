@@ -44,9 +44,28 @@
       <div class="detail-meta" id="detail-meta"></div>
     </div>
     <div class="detail-body">
-      <div class="metrics" id="detail-metrics"></div>
-      <div class="network" id="detail-network"></div>
-      <dl class="detail-info" id="detail-info"></dl>
+      <div class="detail-nav" role="group" aria-label="节点详情视图">
+        <button type="button" data-detail-view="overview" aria-pressed="true">概览</button>
+        <button type="button" data-detail-view="load" aria-pressed="false">资源趋势</button>
+        <button type="button" data-detail-view="ping" aria-pressed="false">网络探测</button>
+      </div>
+      <section id="detail-overview" aria-label="实例概览">
+        <h3>实例信息</h3>
+        <dl class="detail-info" id="detail-info"></dl>
+        <h3>资源使用</h3>
+        <div class="metrics" id="detail-metrics"></div>
+        <h3>网络与流量</h3>
+        <div class="network" id="detail-network"></div>
+        <dl class="detail-info" id="detail-traffic"></dl>
+      </section>
+      <section id="detail-history" aria-label="历史监控" hidden>
+        <div class="history-controls">
+          <label>时段 <select id="history-range"></select></label>
+          <label id="history-target-label" hidden>探测目标 <select id="history-target"></select></label>
+        </div>
+        <p id="history-status" role="status" hidden></p>
+        <div id="history-charts" class="history-charts"></div>
+      </section>
     </div>
   </dialog>
   <template id="ticket-template">

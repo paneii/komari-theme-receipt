@@ -1,12 +1,13 @@
-export async function getKomariData(path, rpcMethod) {
+export async function getKomariData(path, rpcMethod, params, signal) {
+  const timeout = AbortSignal.timeout(8000);
   const response = await fetch(path, {
     cache: 'no-store',
     credentials: 'same-origin',
-    signal: AbortSignal.timeout(8000),
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     ...(rpcMethod && {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: rpcMethod }),
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: rpcMethod, params }),
     }),
   });
   const payload = await response.json().catch(() => ({}));
@@ -21,13 +22,13 @@ export async function getKomariData(path, rpcMethod) {
   return result;
 }
 
-const finite = value => typeof value === 'number' && Number.isFinite(value);
+export const finite = value => typeof value === 'number' && Number.isFinite(value);
 
-function percent(used, total) {
+export function percent(used, total) {
   return finite(used) && used >= 0 && finite(total) && total > 0 ? used / total * 100 : null;
 }
 
-function bytes(value, speed) {
+export function bytes(value, speed) {
   if (!finite(value) || value < 0) return null;
   const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
   const level = value < 1 ? 0 : Math.min(units.length - 1, Math.floor(Math.log(value) / Math.log(1024)));
@@ -68,6 +69,8 @@ export function normalizeNodes(clients, latest) {
         group: client.group?.trim() || '未分组',
         code,
         system,
+        hardware: client,
+        snapshot,
         systemLabel: systemFamily ? systemFamily[0].toUpperCase() + systemFamily.slice(1).toLowerCase() : system,
         online: latest ? snapshot?.online === true : null,
         ticketCode: [code, client.uuid.slice(0, 8)].filter(Boolean).join('-').toUpperCase(),
@@ -82,4 +85,12 @@ export function normalizeNodes(clients, latest) {
         traffic: [bytes(snapshot?.net_total_down, false), bytes(snapshot?.net_total_up, false)],
       };
     });
+}
+
+export async function getNodeHistory(id, type, hours, signal) {
+  const rpc = (method, params) => getKomariData('/api/rpc2', method, params, signal);
+  if (type === 'load' && hours === 0) {
+    return rpc('common:getNodeRecentStatus', { uuid: id });
+  }
+  return rpc('common:getRecords', { uuid: id, type, hours, maxCount: 600 });
 }

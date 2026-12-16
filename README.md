@@ -2,6 +2,8 @@
 
 木桌背景与热敏小票风格的 Komari 节点看板。小票显示在线状态、运行时长、地区、系统、负载、网速、流量和资源用量。点击小票可以查看详情，也可以按 Komari 分组筛选。
 
+节点详情包含实例信息、资源趋势和网络探测。资源趋势支持实时记录与历史时段。网络探测可切换目标，查看延迟和丢包率。小票默认竖直，鼠标悬停时带动透视与光源，移开后复位。
+
 ## 安装
 
 登录 Komari 后台，打开「主题」（/admin/themes），上传最新的 komari-receipt.zip，启用「Komari 热敏小票」后返回首页。 [下载主题](https://github.com/paneii/komari-theme-receipt/releases/latest)
@@ -18,6 +20,8 @@
 构建输出到 dist/。CSS、JavaScript、木纹和字体使用由内容决定的资源路径，文件变更后首页会请求新地址。预览图由模拟 Komari 数据渲染。
 
 木纹背景取样自用户提供的参考图，按原始木纹方向和比例拼接成 2560 × 1440 的横版 WebP。字体使用 IBM Plex Mono（SIL Open Font License），许可文本位于 src/OFL-IBM-Plex-Mono.txt。 [字体项目](https://github.com/IBM/plex)
+
+详情中的系统图标来自 Purcarte，随包保留 MIT 许可。 [Purcarte](https://github.com/Montia37/Komari-theme-purcarte)
 
 ## GitHub 发布与更新
 

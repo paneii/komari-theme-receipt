@@ -1,4 +1,5 @@
 import { getKomariData, normalizeNodes } from './komari.js';
+import { createDetails } from './details.js';
 
 const root = document.documentElement;
 const dialog = document.querySelector('#details');
@@ -13,8 +14,9 @@ let nodes = [];
 let visibleCards = [];
 let groupButtons = [];
 let activeGroup = null;
-let detailId = null;
 let openingTicket = null;
+let detailId = null;
+const details = createDetails(dialog, metricHtml, networkHtml);
 
 function randomSource(seed) {
   return () => {
@@ -112,27 +114,7 @@ function stateLabel(node) {
 
 function showDetails(node) {
   detailId = node.id;
-  updateDetails(node);
-  dialog.showModal();
-}
-
-function updateDetails(node) {
-  document.querySelector('#detail-name').textContent = node.name;
-  const badge = document.createElement('span');
-  badge.className = 'state ' + (node.online ? 'live' : 'down');
-  badge.textContent = stateLabel(node);
-  const info = document.createElement('span');
-  info.textContent = [node.system, node.code, node.group].filter(Boolean).join(' · ');
-  document.querySelector('#detail-meta').replaceChildren(badge, info);
-  document.querySelector('#detail-metrics').innerHTML = metricHtml(node.usage);
-  document.querySelector('#detail-network').innerHTML = networkHtml(node);
-  const detailFields = [
-    ['已运行', node.uptime ?? '—'],
-    ['负载', node.loadAverage ?? '—'],
-  ];
-  if (node.latency) detailFields.push(['网络延迟', node.latency]);
-  document.querySelector('#detail-info').innerHTML = detailFields.map(([label, value]) =>
-    '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>').join('');
+  details.open(node);
 }
 
 function clipAtCrease(corners, distance, exposed) {
@@ -164,6 +146,24 @@ function connectTicket(ticket, currentNode) {
   let progress = 0;
   let frame = 0;
   let skipClick = false;
+
+  function resetLight() {
+    ticket.classList.remove('is-lit');
+    for (const field of ['--pitch', '--yaw', '--light-x', '--light-y']) {
+      visual.style.removeProperty(field);
+    }
+  }
+
+  function trackLight(event) {
+    const { left, top, width, height } = ticket.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (event.clientX - left) / width));
+    const y = Math.max(0, Math.min(1, (event.clientY - top) / height));
+    visual.style.setProperty('--pitch', (0.5 - y) * 13 + 'deg');
+    visual.style.setProperty('--yaw', (x - 0.5) * 17 + 'deg');
+    visual.style.setProperty('--light-x', x * 100 + '%');
+    visual.style.setProperty('--light-y', y * 100 + '%');
+    ticket.classList.add('is-lit');
+  }
 
   function paintPeel(value) {
     progress = value;
@@ -214,6 +214,7 @@ function connectTicket(ticket, currentNode) {
 
   function open() {
     if (openingTicket || dialog.open || !ticket.isConnected) return;
+    resetLight();
     if (reducedMotion.matches) {
       showDetails(currentNode());
       return;
@@ -238,11 +239,15 @@ function connectTicket(ticket, currentNode) {
   }
 
   function movePointer(event) {
+    if (!gesture && !openingTicket && !reducedMotion.matches && event.pointerType === 'mouse' && matchMedia('(hover: hover)').matches) {
+      trackLight(event);
+    }
     if (!gesture || gesture.id !== event.pointerId || reducedMotion.matches || openingTicket) return;
 
     const dx = event.clientX - gesture.x;
     const dy = event.clientY - gesture.y;
     if (!gesture.dragged && Math.hypot(dx, dy) < 12) return;
+    resetLight();
     gesture.dragged = true;
     ticket.classList.add('is-dragging');
     const dxTowardFold = -dx / ticket.offsetWidth;
@@ -265,6 +270,7 @@ function connectTicket(ticket, currentNode) {
 
   ticket.addEventListener('pointerdown', beginDrag);
   ticket.addEventListener('pointermove', movePointer);
+  ticket.addEventListener('pointerleave', resetLight);
   ticket.addEventListener('pointerup', endDrag);
   ticket.addEventListener('pointercancel', endDrag);
   ticket.addEventListener('lostpointercapture', endDrag);
@@ -391,7 +397,7 @@ function updateFeed(clients, latest) {
   renderSummary();
   if (dialog.open) {
     const current = nodes.find(node => node.id === detailId);
-    if (current) updateDetails(current);
+    if (current) details.update(current);
     else dialog.close();
   }
 }

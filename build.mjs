@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -8,8 +8,9 @@ const project = dirname(fileURLToPath(import.meta.url));
 const dist = resolve(project, 'dist');
 const manifest = JSON.parse(await readFile(resolve(project, 'komari-theme.json'), 'utf8'));
 const filenames = [
-  'app.js', 'komari.js', 'theme.css', 'wood.webp', 'plex-mono.woff2',
+  'app.js', 'komari.js', 'details.js', 'charts.js', 'theme.css', 'wood.webp', 'plex-mono.woff2',
   'plex-mono-semibold.woff2', 'OFL-IBM-Plex-Mono.txt',
+  ...(await readdir(resolve(project, 'src/icons'))).sort().map(name => 'icons/' + name),
 ];
 const assets = await Promise.all(filenames.map(async name => ({
   name,
@@ -26,7 +27,7 @@ const assetDir = resolve(dist, 'assets', bundle);
 const entry = html.replaceAll('/assets/node-atlas-receipt/', '/assets/' + bundle + '/');
 
 await rm(dist, { recursive: true, force: true });
-await mkdir(assetDir, { recursive: true });
+await mkdir(resolve(assetDir, 'icons'), { recursive: true });
 await Promise.all([
   writeFile(resolve(dist, 'index.html'), entry),
   ...assets.map(({ name, content }) => writeFile(resolve(assetDir, name), content)),
