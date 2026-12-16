@@ -187,20 +187,28 @@ button:focus-visible, a:focus-visible { outline: 2px solid #dcad6f; outline-offs
   justify-content: space-between;
   gap: 19px;
   padding: clamp(22px, 3vw, 32px) 22px 24px;
-  background:
-    linear-gradient(107deg, #67503315 0%, transparent 8%, #ffffff40 56%, #a28a6b1d 99%),
-    linear-gradient(154deg, var(--paper) 55%, var(--paper-edge));
+  background: var(--paper);
 }
-.paper-crease-shadow, .paper-crease-light {
+.paper-fold, .paper-scuffs {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  opacity: .62;
   pointer-events: none;
 }
-.paper-crease-shadow { z-index: 1; mix-blend-mode: multiply; }
-.paper-crease-light { z-index: 2; mix-blend-mode: screen; }
+.paper-fold {
+  z-index: 1;
+  transform: scale(var(--fold-x, 1), var(--fold-y, 1));
+  opacity: var(--fold-strength, 1);
+  mix-blend-mode: multiply;
+  background: url("./paper-fold-shade.webp") center / 100% 100%;
+}
+.paper-fold-light {
+  z-index: 2;
+  mix-blend-mode: screen;
+  background-image: url("./paper-fold-light.webp");
+}
+.paper-scuffs { z-index: 2; mix-blend-mode: multiply; }
 .paper-surface::before {
   position: absolute;
   z-index: 3;
@@ -223,7 +231,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid #dcad6f; outline-offs
   transition: opacity .22s ease;
 }
 .ticket.is-lit .paper-surface::after { opacity: 1; }
-.paper-filter { position: absolute; width: 0; height: 0; pointer-events: none; }
 .ticket-underlay, .paper-back { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
 .is-peeling .ticket-underlay, .is-peeling .paper-back { visibility: visible; }
 .ticket-underlay {
@@ -242,7 +249,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #dcad6f; outline-offs
 .receipt-status {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 8px;
   font-size: 11px;
   white-space: nowrap;
@@ -252,11 +259,11 @@ button:focus-visible, a:focus-visible { outline: 2px solid #dcad6f; outline-offs
 .receipt-status .state.live::before { color: #38a458; }
 .receipt-status .state.down::before { color: var(--red); }
 
-.receipt-node { display: grid; gap: 12px; text-align: center; }
-.node-name { font: 800 clamp(19px, 2.06vw, 29px)/1.18 var(--sans); letter-spacing: -.045em; overflow-wrap: anywhere; }
+.receipt-node { display: grid; gap: 7px; }
+.node-name { font: 600 clamp(19px, 1.8vw, 25px)/1.18 var(--mono); letter-spacing: -.03em; overflow-wrap: anywhere; }
 .receipt-origin {
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 3px 12px;

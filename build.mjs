@@ -9,6 +9,7 @@ const dist = resolve(project, 'dist');
 const manifest = JSON.parse(await readFile(resolve(project, 'komari-theme.json'), 'utf8'));
 const filenames = [
   'app.js', 'komari.js', 'details.js', 'charts.js', 'theme.css', 'wood.webp', 'plex-mono.woff2',
+  'paper-fold-shade.webp', 'paper-fold-light.webp',
   'plex-mono-semibold.woff2', 'OFL-IBM-Plex-Mono.txt',
   ...(await readdir(resolve(project, 'src/icons'))).sort().map(name => 'icons/' + name),
 ];
