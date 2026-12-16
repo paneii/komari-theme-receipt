@@ -36,7 +36,7 @@ if (process.argv.includes('--zip')) {
   const output = process.argv[process.argv.indexOf('--zip') + 1];
   const archive = output
     ? resolve(output)
-    : resolve(project, manifest.short + '-komari-v' + manifest.version + '.zip');
+    : resolve(project, 'komari-receipt-v' + manifest.version + '.zip');
   await rm(archive, { force: true });
   const result = spawnSync('zip', ['-q', '-X', '-r', archive, 'komari-theme.json', 'dist', manifest.preview], {
     cwd: project, stdio: 'inherit',

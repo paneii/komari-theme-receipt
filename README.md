@@ -1,10 +1,10 @@
-# Node Atlas Receipt for Komari
+# Komari Receipt
 
 木桌背景与热敏小票风格的 Komari 节点看板。小票显示在线状态、运行时长、地区、系统、负载、网速、流量和资源用量。点击小票可以查看详情，也可以按 Komari 分组筛选。
 
 ## 安装
 
-登录 Komari 后台，打开「主题」（/admin/themes），上传 node-atlas-receipt-komari-v1.0.3.zip，启用「Node Atlas 热敏小票」后返回首页。主题标识为 node-atlas-receipt，可与 Node Atlas 票卡主题分别安装。
+登录 Komari 后台，打开「主题」（/admin/themes），上传最新的 komari-receipt.zip，启用「Komari 热敏小票」后返回首页。 [下载主题](https://github.com/paneii/komari-theme-receipt/releases/latest)
 
 按 Komari 1.6.2 的接口编写。页面通过 /api/nodes 与 /api/rpc2 读取节点及状态，约每 5 秒刷新，站点标题读取 /api/public。
 
@@ -21,8 +21,8 @@
 
 ## GitHub 发布与更新
 
-源代码推送到 main 后，GitHub Actions 会打包主题并发布带有 node-atlas-receipt.zip 的 Release。安装包记录仓库地址和发布版本。
+源代码推送到 main 后，GitHub Actions 会打包主题并发布带有 komari-receipt.zip 的 Release。安装包记录仓库地址和发布版本。
 
-已上传本地 ZIP 的 Komari 实例可以在「主题」中打开热敏小票主题的更新对话框，填入 GitHub 仓库地址进行首次更新。以后可以从同一对话框按来源更新，Komari 会下载 GitHub 最新 Release 的主题 ZIP。 [GitHub 仓库](https://github.com/paneii/komari-theme-node-atlas-receipt)
+已上传本地 ZIP 的 Komari 实例可以在「主题」中打开热敏小票主题的更新对话框，填入 GitHub 仓库地址进行首次更新。以后可以从同一对话框按来源更新，Komari 会下载 GitHub 最新 Release 的主题 ZIP。 [GitHub 仓库](https://github.com/paneii/komari-theme-receipt)
 
 [Komari 主题文档](https://komari-monitor.github.io/komari-document/dev/theme)
