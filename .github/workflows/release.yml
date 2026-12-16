@@ -1,0 +1,56 @@
+name: Publish Komari theme
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'komari-theme.json'
+      - 'package.json'
+      - 'build.mjs'
+      - 'preview.jpg'
+      - '.github/workflows/release.yml'
+      - '.github/prepare-release.mjs'
+  workflow_dispatch:
+
+concurrency:
+  group: komari-theme-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+      - name: Build and validate theme ZIP
+        id: package
+        run: |
+          node .github/prepare-release.mjs
+          node build.mjs --zip node-atlas-receipt.zip
+          unzip -tq node-atlas-receipt.zip
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.package.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" != "$GITHUB_SHA" ]]; then
+            echo 'A newer commit is on main.'
+            exit 0
+          fi
+          if draft="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"; then
+            if [[ "$draft" == 'true' ]]; then
+              gh release upload "$RELEASE_TAG" node-atlas-receipt.zip --repo "$GITHUB_REPOSITORY" --clobber
+              gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+            fi
+          else
+            gh release create "$RELEASE_TAG" node-atlas-receipt.zip --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "$RELEASE_TAG" --generate-notes
+          fi

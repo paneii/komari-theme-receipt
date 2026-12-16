@@ -1,0 +1,10 @@
+{
+  "name": "komari-theme-node-atlas-receipt",
+  "version": "1.0.3",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "pack:theme": "node build.mjs --zip"
+  }
+}

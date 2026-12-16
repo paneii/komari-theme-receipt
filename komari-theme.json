@@ -1,0 +1,15 @@
+{
+  "name": {
+    "zh-CN": "Node Atlas 热敏小票",
+    "en": "Node Atlas Receipt"
+  },
+  "short": "node-atlas-receipt",
+  "description": {
+    "zh-CN": "木桌上的热敏小票风格 Komari 节点看板。",
+    "en": "A Komari node dashboard styled as thermal receipts on a wooden desk."
+  },
+  "version": "1.0.3",
+  "author": "Node Atlas",
+  "url": "https://github.com/paneii/komari-theme-node-atlas-receipt",
+  "preview": "preview.jpg"
+}

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="A simple server monitor tool.">
+<title>Komari Monitor</title>
+<script>
+  try {
+    document.documentElement.dataset.theme = localStorage.getItem('node-atlas-receipt-theme')
+      || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  } catch {
+    document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+</script>
+<link rel="stylesheet" href="/assets/node-atlas-receipt/theme.css">
+</head>
+<body>
+  <div class="frame">
+    <header class="masthead">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true"><canvas id="mark" width="48" height="48" style="width:24px;height:24px"></canvas></span>
+        <h1 class="wordmark">Node Atlas Receipt</h1>
+      </div>
+      <div class="summary" id="summary" aria-label="节点概况"></div>
+      <div class="head-tools">
+        <a class="admin-link" href="/admin">管理</a>
+        <button class="theme" type="button" aria-label="深色模式" aria-pressed="false" title="切换深浅色">
+          <canvas id="theme-icon" width="40" height="40" style="width:20px;height:20px" aria-hidden="true"></canvas>
+        </button>
+      </div>
+    </header>
+    <main>
+      <div class="filters" role="group" aria-label="按节点分组筛选"></div>
+      <p id="feed-state" class="feed-state" role="status">正在读取节点…</p>
+      <div class="grid" id="nodes" aria-label="节点列表"></div>
+    </main>
+  </div>
+  <dialog id="details" aria-labelledby="detail-name">
+    <div class="detail-head">
+      <form method="dialog"><button class="close-detail" aria-label="关闭详情" autofocus>×</button></form>
+      <h2 id="detail-name"></h2>
+      <div class="detail-meta" id="detail-meta"></div>
+    </div>
+    <div class="detail-body">
+      <div class="metrics" id="detail-metrics"></div>
+      <div class="network" id="detail-network"></div>
+      <dl class="detail-info" id="detail-info"></dl>
+    </div>
+  </dialog>
+  <template id="ticket-template">
+    <button class="ticket" type="button" aria-haspopup="dialog">
+      <span class="ticket-visual">
+        <span class="ticket-underlay" aria-hidden="true"><span class="underlay-name"></span></span>
+        <span class="stock">
+          <span class="receipt-head">
+            <span class="receipt-title">=== SERVER STATUS ===</span>
+            <span class="receipt-status"><span class="state"></span><span class="uptime"></span></span>
+          </span>
+          <span class="receipt-node">
+            <span class="node-name"></span>
+            <span class="receipt-origin">
+              <span>LOC: <span class="region-code"></span></span>
+              <span>OS: <span class="system-name"></span></span>
+            </span>
+          </span>
+          <span class="receipt-section receipt-stats">
+            <span class="receipt-stat"><span class="stat-label">LOAD AVG</span><span class="leader" aria-hidden="true"></span><span class="stat-value load-value"></span></span>
+            <span class="receipt-stat"><span class="stat-label">SPEED ↓/↑</span><span class="leader" aria-hidden="true"></span><span class="stat-value speed-value"></span></span>
+            <span class="receipt-stat"><span class="stat-label">TRAFFIC</span><span class="leader" aria-hidden="true"></span><span class="stat-value traffic-value"></span></span>
+          </span>
+          <span class="receipt-section receipt-resources metrics"></span>
+          <span class="stub">
+            <canvas class="barcode" width="620" height="120" aria-hidden="true"></canvas>
+            <span class="barcode-id"></span>
+            <span class="receipt-footer">THANK YOU FOR PINGING</span>
+          </span>
+        </span>
+        <span class="paper-back" aria-hidden="true"></span>
+      </span>
+    </button>
+  </template>
+<script type="module" src="/assets/node-atlas-receipt/app.js"></script>
+</body>
+</html>
