@@ -60,49 +60,75 @@ function drawPaperCreases(canvas, nodeId) {
   const { width, height } = canvas;
   const count = 1 + Math.floor(random() * 3);
   const bands = [0, 1, 2, 3];
-  context.lineCap = 'round';
+  const strip = document.createElement('canvas');
+  const surface = strip.getContext('2d');
+
+  function pressIntoPaper(x, y, angle, length, depth, curl) {
+    strip.width = Math.ceil(length);
+    strip.height = 96;
+    const { width: columns, height: rows } = strip;
+    const pixels = surface.createImageData(columns, rows);
+    const { data } = pixels;
+    const phase = random() * Math.PI * 2;
+    const peak = .19 + random() * .58;
+    const grooveWidth = 1.15 + random() * 1.25;
+    const light = Math.cos(angle - .64);
+    const randomFiber = randomSource(Math.floor(random() * 0xffffffff));
+    const ridgeProfile = (offset, scale) => Math.exp(-((offset / scale) ** 2));
+
+    for (let col = 0; col < columns; col++) {
+      const along = col / (columns - 1);
+      const endFade = Math.min(1, along * 17, (1 - along) * 13);
+      const pressure = endFade * (.42 + .56 * ridgeProfile(along - peak, .27)) *
+        (1 + .18 * Math.sin(along * 38 + phase) + .10 * Math.sin(along * 97 + phase));
+      const bow = Math.sin(Math.PI * along) * curl;
+      const split = Math.max(0, along - peak) * Math.sign(curl) * 7;
+      const center = rows / 2 + bow + split + .95 * Math.sin(along * 27 + phase)
+        + .48 * Math.sin(along * 112 - phase);
+      const trench = grooveWidth * (.78 + pressure * .7);
+      const shoulder = 5 + pressure * 11;
+
+      for (let row = 0; row < rows; row++) {
+        const cross = row - center;
+        const cut = ridgeProfile(cross, trench);
+        const softShape = ridgeProfile(cross + shoulder * .34, shoulder * .63)
+          - ridgeProfile(cross - shoulder * .85, shoulder);
+        const raisedLip = ridgeProfile(cross + trench * 1.14, trench * .76);
+        // The compressed fibers break up the ridge where the pressure was strongest.
+        const fiber = (randomFiber() - .5) * (.13 * cut + .045 * raisedLip);
+        const shade = depth * pressure *
+          ((softShape * .12 + raisedLip * .36) * light - cut * .34 + fiber);
+        const alpha = Math.min(255, Math.round(Math.abs(shade) * 255));
+        if (!alpha) continue;
+        const pixel = (row * columns + col) * 4;
+        data[pixel] = shade < 0 ? 67 : 255;
+        data[pixel + 1] = shade < 0 ? 48 : 252;
+        data[pixel + 2] = shade < 0 ? 33 : 241;
+        data[pixel + 3] = alpha;
+      }
+    }
+    surface.putImageData(pixels, 0, 0);
+    context.save();
+    context.translate(x, y);
+    context.rotate(angle);
+    context.drawImage(strip, -columns / 2, -rows / 2);
+    context.restore();
+  }
 
   for (let index = 0; index < count; index++) {
     const [band] = bands.splice(Math.floor(random() * bands.length), 1);
-    const cx = width * (.08 + random() * .84);
-    const cy = height * ((band + .22 + random() * .56) / 4);
-    const angle = (random() - .5) * Math.PI * .88;
-    const extent = width * (.23 + random() * .46);
-    const ridge = 1.7 + random() * 3.1;
-    const nx = -Math.sin(angle);
-    const ny = Math.cos(angle);
-    const dx = Math.cos(angle) * extent;
-    const dy = Math.sin(angle) * extent;
-    const bend = width * (random() - .5) * .3;
-    const kinked = random() < .34;
-    const strength = .64 + random() * .36;
-    const layers = [
-      [ridge * 1.15, ridge * 5.8, '103,76,49', .10],
-      [ridge * .62, ridge * 2.0, '108,78,52', .16],
-      [-ridge * .75, ridge * 4.0, '255,255,255', .40],
-      [-ridge * .28, ridge * .85, '255,255,255', .59],
-    ];
-
-    for (const [offset, thickness, rgb, opacity] of layers) {
-      const x = cx + nx * offset;
-      const y = cy + ny * offset;
-      const gradient = context.createLinearGradient(x - dx, y - dy, x + dx, y + dy);
-      gradient.addColorStop(0, 'rgba(' + rgb + ',0)');
-      gradient.addColorStop(.32, 'rgba(' + rgb + ',' + opacity * strength + ')');
-      gradient.addColorStop(.69, 'rgba(' + rgb + ',' + opacity * strength * .85 + ')');
-      gradient.addColorStop(1, 'rgba(' + rgb + ',0)');
-      context.strokeStyle = gradient;
-      context.lineWidth = thickness;
-      context.filter = 'blur(' + thickness / 3.4 + 'px)';
-      context.beginPath();
-      context.moveTo(x - dx, y - dy);
-      if (kinked) {
-        context.lineTo(x + nx * bend * .5, y + ny * bend * .5);
-        context.lineTo(x + dx, y + dy);
-      } else {
-        context.quadraticCurveTo(x + nx * bend, y + ny * bend, x + dx, y + dy);
-      }
-      context.stroke();
+    const x = width * (.17 + random() * .66);
+    const y = height * ((band + .2 + random() * .6) / 4);
+    const angle = (random() - .5) * Math.PI * .87;
+    const length = width * (.42 + random() * .64);
+    const depth = .75 + random() * .49;
+    const curl = (random() - .5) * 29;
+    pressIntoPaper(x, y, angle, length, depth, curl);
+    if (random() < .72) {
+      const along = (random() - .5) * length * .45;
+      const branch = angle + (random() - .5) * 1.05;
+      pressIntoPaper(x + Math.cos(angle) * along, y + Math.sin(angle) * along,
+        branch, length * (.24 + random() * .22), depth * .47, -curl * .44);
     }
   }
 }
