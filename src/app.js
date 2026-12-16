@@ -50,6 +50,63 @@ function drawBarcode(canvas) {
   }
 }
 
+function drawPaperCreases(canvas, nodeId) {
+  let seed = 2166136261;
+  for (const char of nodeId) {
+    seed = Math.imul(seed ^ char.codePointAt(0), 16777619);
+  }
+  const random = randomSource(seed);
+  const context = canvas.getContext('2d');
+  const { width, height } = canvas;
+  const count = 1 + Math.floor(random() * 3);
+  const bands = [0, 1, 2, 3];
+  context.lineCap = 'round';
+
+  for (let index = 0; index < count; index++) {
+    const [band] = bands.splice(Math.floor(random() * bands.length), 1);
+    const cx = width * (.08 + random() * .84);
+    const cy = height * ((band + .22 + random() * .56) / 4);
+    const angle = (random() - .5) * Math.PI * .88;
+    const extent = width * (.23 + random() * .46);
+    const ridge = 1.7 + random() * 3.1;
+    const nx = -Math.sin(angle);
+    const ny = Math.cos(angle);
+    const dx = Math.cos(angle) * extent;
+    const dy = Math.sin(angle) * extent;
+    const bend = width * (random() - .5) * .3;
+    const kinked = random() < .34;
+    const strength = .64 + random() * .36;
+    const layers = [
+      [ridge * 1.15, ridge * 5.8, '103,76,49', .10],
+      [ridge * .62, ridge * 2.0, '108,78,52', .16],
+      [-ridge * .75, ridge * 4.0, '255,255,255', .40],
+      [-ridge * .28, ridge * .85, '255,255,255', .59],
+    ];
+
+    for (const [offset, thickness, rgb, opacity] of layers) {
+      const x = cx + nx * offset;
+      const y = cy + ny * offset;
+      const gradient = context.createLinearGradient(x - dx, y - dy, x + dx, y + dy);
+      gradient.addColorStop(0, 'rgba(' + rgb + ',0)');
+      gradient.addColorStop(.32, 'rgba(' + rgb + ',' + opacity * strength + ')');
+      gradient.addColorStop(.69, 'rgba(' + rgb + ',' + opacity * strength * .85 + ')');
+      gradient.addColorStop(1, 'rgba(' + rgb + ',0)');
+      context.strokeStyle = gradient;
+      context.lineWidth = thickness;
+      context.filter = 'blur(' + thickness / 3.4 + 'px)';
+      context.beginPath();
+      context.moveTo(x - dx, y - dy);
+      if (kinked) {
+        context.lineTo(x + nx * bend * .5, y + ny * bend * .5);
+        context.lineTo(x + dx, y + dy);
+      } else {
+        context.quadraticCurveTo(x + nx * bend, y + ny * bend, x + dx, y + dy);
+      }
+      context.stroke();
+    }
+  }
+}
+
 function drawIcons() {
   const mark = document.querySelector('#mark').getContext('2d');
   mark.clearRect(0, 0, 48, 48);
@@ -328,6 +385,7 @@ function renderCards() {
       entry = { ticket, node: null };
       cards.set(node.id, entry);
       ticket.querySelector('.barcode').dataset.seed = index + 1;
+      drawPaperCreases(ticket.querySelector('.paper-creases'), node.id);
       connectTicket(ticket, () => entry.node);
       drawBarcode(ticket.querySelector('.barcode'));
     }

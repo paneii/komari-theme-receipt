@@ -175,6 +175,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #dcad6f; outline-offs
 }
 .stock {
   position: relative;
+  isolation: isolate;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -182,9 +183,16 @@ button:focus-visible, a:focus-visible { outline: 2px solid #dcad6f; outline-offs
   gap: 19px;
   padding: clamp(22px, 3vw, 32px) 22px 24px;
   background:
-    linear-gradient(132deg, transparent 61%, #57412d09 66%, #ffffff7a 67%, transparent 70%) 0 100% / 100% 24% no-repeat,
     linear-gradient(107deg, #67503315 0%, transparent 8%, #ffffff40 56%, #a28a6b1d 99%),
     linear-gradient(154deg, var(--paper) 55%, var(--paper-edge));
+}
+.paper-creases {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 .stock::after {
   position: absolute;
