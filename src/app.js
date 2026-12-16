@@ -50,69 +50,95 @@ function drawBarcode(canvas) {
   }
 }
 
-function drawPaperCreases(canvas, nodeId) {
+function drawPaperCreases(ticket, nodeId) {
   let seed = 2166136261;
   for (const char of nodeId) {
     seed = Math.imul(seed ^ char.codePointAt(0), 16777619);
   }
   const random = randomSource(seed);
-  const context = canvas.getContext('2d');
-  const { width, height } = canvas;
+  const shadow = ticket.querySelector('.paper-crease-shadow');
+  const light = ticket.querySelector('.paper-crease-light');
+  const { width, height } = shadow;
+  const shadowContext = shadow.getContext('2d');
+  const lightContext = light.getContext('2d');
   const count = 1 + Math.floor(random() * 3);
   const bands = [0, 1, 2, 3];
   const strip = document.createElement('canvas');
   const surface = strip.getContext('2d');
+  const profile = (offset, radius) => Math.exp(-((offset / radius) ** 2));
 
-  function pressIntoPaper(x, y, angle, length, depth, curl) {
-    strip.width = Math.ceil(length);
+  function edgeDistance(x, y, dx, dy) {
+    const side = dx < 0 ? -x : width - x;
+    const end = dy < 0 ? -y : height - y;
+    return Math.min(dx ? side / dx : Infinity, dy ? end / dy : Infinity);
+  }
+
+  function composite(context, image, fold) {
+    surface.putImageData(image, 0, 0);
+    context.save();
+    context.translate(fold.x, fold.y);
+    context.rotate(fold.angle);
+    context.drawImage(strip, -fold.before, -strip.height / 2);
+    context.restore();
+  }
+
+  function pressIntoPaper(fold) {
+    strip.width = Math.ceil(fold.before + fold.after);
     strip.height = 96;
     const { width: columns, height: rows } = strip;
-    const pixels = surface.createImageData(columns, rows);
-    const { data } = pixels;
+    const shadows = surface.createImageData(columns, rows);
+    const highlights = surface.createImageData(columns, rows);
     const phase = random() * Math.PI * 2;
-    const peak = .19 + random() * .58;
+    const pressurePoint = .19 + random() * .58;
     const grooveWidth = 1.15 + random() * 1.25;
-    const light = Math.cos(angle - .64);
+    const incidentLight = Math.cos(fold.angle - .64);
+    const lightSide = incidentLight < 0 ? -1 : 1;
     const randomFiber = randomSource(Math.floor(random() * 0xffffffff));
-    const ridgeProfile = (offset, scale) => Math.exp(-((offset / scale) ** 2));
 
     for (let col = 0; col < columns; col++) {
       const along = col / (columns - 1);
-      const endFade = Math.min(1, along * 17, (1 - along) * 13);
-      const pressure = endFade * (.42 + .56 * ridgeProfile(along - peak, .27)) *
-        (1 + .18 * Math.sin(along * 38 + phase) + .10 * Math.sin(along * 97 + phase));
-      const bow = Math.sin(Math.PI * along) * curl;
-      const split = Math.max(0, along - peak) * Math.sign(curl) * 7;
-      const center = rows / 2 + bow + split + .95 * Math.sin(along * 27 + phase)
-        + .48 * Math.sin(along * 112 - phase);
-      const trench = grooveWidth * (.78 + pressure * .7);
-      const shoulder = 5 + pressure * 11;
+      const startTip = fold.openStart ? Infinity : col;
+      const endTip = fold.openEnd ? Infinity : columns - 1 - col;
+      const tipDistance = Math.min(startTip, endTip);
+      const taper = .16 + .84 * Math.min(1, tipDistance / 20);
+      const pressure = Math.min(1, tipDistance / 4) *
+        (.47 + .53 * profile(along - pressurePoint, .27)) *
+        (1 + .13 * Math.sin(along * 38 + phase) + .06 * Math.sin(along * 97 + phase));
+      const tipCurl = (Math.max(0, 1 - startTip / 21) - Math.max(0, 1 - endTip / 21)) * 5;
+      const bend = Math.sin(Math.PI * along) * fold.curl;
+      const center = rows / 2 + bend + tipCurl + .85 * Math.sin(along * 27 + phase);
+      const trench = Math.max(.48, grooveWidth * taper * (.78 + pressure * .7));
+      const shoulder = 4 + taper * (5 + pressure * 11);
 
       for (let row = 0; row < rows; row++) {
-        const cross = row - center;
-        const cut = ridgeProfile(cross, trench);
-        const softShape = ridgeProfile(cross + shoulder * .34, shoulder * .63)
-          - ridgeProfile(cross - shoulder * .85, shoulder);
-        const raisedLip = ridgeProfile(cross + trench * 1.14, trench * .76);
-        // The compressed fibers break up the ridge where the pressure was strongest.
-        const fiber = (randomFiber() - .5) * (.13 * cut + .045 * raisedLip);
-        const shade = depth * pressure *
-          ((softShape * .12 + raisedLip * .36) * light - cut * .34 + fiber);
-        const alpha = Math.min(255, Math.round(Math.abs(shade) * 255));
-        if (!alpha) continue;
+        const cross = (row - center) * lightSide;
+        const cut = profile(cross, trench);
+        const softShadow = profile(cross - shoulder * .75, shoulder * .86);
+        const narrowRidge = profile(cross + trench * 1.22, .68 + taper * .46);
+        const raisedPaper = profile(cross + shoulder * .42, shoulder * .52);
+        const fiber = (randomFiber() - .5) * (.10 * cut + .035 * narrowRidge);
+        const strength = fold.depth * pressure;
+        const shade = strength * (.29 * cut + .115 * softShadow + fiber);
+        const shine = strength * ((.25 + .15 * Math.abs(incidentLight)) * narrowRidge + .08 * raisedPaper);
         const pixel = (row * columns + col) * 4;
-        data[pixel] = shade < 0 ? 67 : 255;
-        data[pixel + 1] = shade < 0 ? 48 : 252;
-        data[pixel + 2] = shade < 0 ? 33 : 241;
-        data[pixel + 3] = alpha;
+        const shadowAlpha = Math.round(shade * 255);
+        const lightAlpha = Math.round(shine * 255);
+        if (shadowAlpha > 0) {
+          shadows.data[pixel] = 79;
+          shadows.data[pixel + 1] = 65;
+          shadows.data[pixel + 2] = 54;
+          shadows.data[pixel + 3] = shadowAlpha;
+        }
+        if (lightAlpha > 0) {
+          highlights.data[pixel] = 255;
+          highlights.data[pixel + 1] = 253;
+          highlights.data[pixel + 2] = 247;
+          highlights.data[pixel + 3] = lightAlpha;
+        }
       }
     }
-    surface.putImageData(pixels, 0, 0);
-    context.save();
-    context.translate(x, y);
-    context.rotate(angle);
-    context.drawImage(strip, -columns / 2, -rows / 2);
-    context.restore();
+    composite(shadowContext, shadows, fold);
+    composite(lightContext, highlights, fold);
   }
 
   for (let index = 0; index < count; index++) {
@@ -123,12 +149,22 @@ function drawPaperCreases(canvas, nodeId) {
     const length = width * (.42 + random() * .64);
     const depth = .75 + random() * .49;
     const curl = (random() - .5) * 29;
-    pressIntoPaper(x, y, angle, length, depth, curl);
-    if (random() < .72) {
-      const along = (random() - .5) * length * .45;
-      const branch = angle + (random() - .5) * 1.05;
-      pressIntoPaper(x + Math.cos(angle) * along, y + Math.sin(angle) * along,
-        branch, length * (.24 + random() * .22), depth * .47, -curl * .44);
+    const openStart = random() < .48;
+    const openEnd = random() < .48;
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    const before = openStart ? edgeDistance(x, y, -dx, -dy) + 24 : length / 2;
+    const after = openEnd ? edgeDistance(x, y, dx, dy) + 24 : length / 2;
+    pressIntoPaper({ x, y, angle, before, after, depth, curl, openStart, openEnd });
+
+    if (random() < .56) {
+      const along = (random() - .5) * length * .4;
+      const extent = length * (.1 + random() * .12);
+      pressIntoPaper({
+        x: x + dx * along, y: y + dy * along,
+        angle: angle + (random() - .5) * 1.05,
+        before: extent, after: extent, depth: depth * .38, curl: -curl * .32,
+      });
     }
   }
 }
@@ -411,7 +447,7 @@ function renderCards() {
       entry = { ticket, node: null };
       cards.set(node.id, entry);
       ticket.querySelector('.barcode').dataset.seed = index + 1;
-      drawPaperCreases(ticket.querySelector('.paper-creases'), node.id);
+      drawPaperCreases(ticket, node.id);
       connectTicket(ticket, () => entry.node);
       drawBarcode(ticket.querySelector('.barcode'));
     }
