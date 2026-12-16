@@ -1,5 +1,5 @@
 import { bytes, finite, getNodeHistory } from './komari.js';
-import { chartRows, createChart, pingChart, resourceCharts } from './charts.js';
+import { chartRows, createChart, createPingChart, probeColor, resourceCharts } from './charts.js';
 
 const logos = {
   debian: 'os-debian.svg', ubuntu: 'os-ubuntu.svg', alpine: 'os-alpine.webp',
@@ -12,7 +12,7 @@ const logos = {
 };
 const missing = '—';
 const time = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'medium' });
-const loadRanges = [[0, '实时'], [1, '1 小时'], [6, '6 小时'], [24, '24 小时'], [72, '3 天'], [168, '7 天'], [720, '30 天']];
+const historyRanges = [[1, '1 小时'], [3, '3 小时'], [6, '6 小时'], [24, '24 小时']];
 const statusLabel = value => value === null ? '状态未知' : value ? '在线' : '离线';
 const number = value => finite(value) && value >= 0 ? value.toLocaleString('zh-CN') : missing;
 const load = value => finite(value) && value >= 0 ? value.toFixed(2) : missing;
@@ -97,14 +97,49 @@ function options(select, entries, value) {
   select.value = String(value);
 }
 
+function pingSummary(tasks) {
+  const section = document.createElement('div');
+  section.className = 'ping-targets';
+  section.tabIndex = 0;
+  section.setAttribute('role', 'region');
+  section.setAttribute('aria-label', '各探测目标统计');
+  const table = document.createElement('table');
+  const header = table.createTHead().insertRow();
+  for (const label of ['目标', '最新', '平均', '最低', '最高', '丢包率']) {
+    const cell = document.createElement('th');
+    cell.scope = 'col';
+    cell.textContent = label;
+    header.append(cell);
+  }
+  const body = table.createTBody();
+  for (const task of tasks) {
+    const row = body.insertRow();
+    const label = document.createElement('th');
+    label.scope = 'row';
+    label.className = 'chart-key';
+    label.style.setProperty('--series', task.color);
+    label.textContent = task.name;
+    row.append(label);
+    const success = task.measured && task.loss !== 100;
+    const values = [
+      task.measured ? latency(task.latest) : missing,
+      success ? latency(task.avg) : missing,
+      success ? latency(task.min) : missing,
+      success ? latency(task.max) : missing,
+      task.measured && finite(task.loss) ? task.loss.toFixed(1) + '%' : missing,
+    ];
+    for (const value of values) row.insertCell().textContent = value;
+  }
+  section.append(table);
+  return section;
+}
+
 export function createDetails(dialog, renderMetrics, renderNetwork) {
   const find = selector => dialog.querySelector(selector);
   const history = find('#detail-history');
   const status = find('#history-status');
   const chartContainer = find('#history-charts');
   const range = find('#history-range');
-  const target = find('#history-target');
-  const targetLabel = find('#history-target-label');
   let node = null;
   let pending;
   let view = 'overview';
@@ -123,22 +158,23 @@ export function createDetails(dialog, renderMetrics, renderNetwork) {
     setMessage(plots.length ? '' : '该时段还没有资源记录。');
   }
 
-  function showPingChart() {
-    const task = historyData.tasks?.find(item => String(item.id) === target.value);
-    const rows = Array.isArray(historyData.records) ? historyData.records.filter(item => String(item.task_id) === target.value) : [];
-    const graph = createChart(pingChart, chartRows(rows), node.hardware);
-    const list = document.createElement('dl');
-    list.className = 'detail-info ping-summary';
-    const measured = finite(task?.total) ? task.total > 0 : rows.length > 0;
-    renderRows(list, [
-      ['最新延迟', measured ? latency(task?.latest) : missing],
-      ['平均延迟', measured && task?.loss !== 100 ? latency(task?.avg) : missing],
-      ['最低延迟', measured && task?.loss !== 100 ? latency(task?.min) : missing],
-      ['最高延迟', measured && task?.loss !== 100 ? latency(task?.max) : missing],
-      ['丢包率', measured && finite(task?.loss) ? task.loss.toFixed(1) + '%' : missing],
-    ]);
-    chartContainer.replaceChildren(...(graph ? [list, graph] : [list]));
-    setMessage(graph ? '' : measured ? '该时段没有成功的探测。' : '该目标在此时段没有探测记录。');
+  function showPingChart(result) {
+    const records = Array.isArray(result.records) ? result.records : [];
+    const measuredIds = new Set(records.map(record => String(record.task_id)));
+    const tasks = (Array.isArray(result.tasks) ? result.tasks : []).map((task, index) => ({
+      ...task,
+      name: task.name || '探测 ' + task.id,
+      color: probeColor(index),
+      measured: finite(task.total) ? task.total > 0 : measuredIds.has(String(task.id)),
+    }));
+    if (!tasks.length) {
+      setMessage('这个节点还没有配置网络探测。');
+      return;
+    }
+    const graph = createPingChart(tasks, records);
+    const summary = pingSummary(tasks);
+    chartContainer.replaceChildren(...(graph ? [graph, summary] : [summary]));
+    setMessage(graph ? '' : tasks.some(task => task.measured) ? '该时段没有成功的探测。' : '该时段没有探测记录。');
   }
 
   function appendLive() {
@@ -154,7 +190,6 @@ export function createDetails(dialog, renderMetrics, renderNetwork) {
     pending?.abort();
     historyData = null;
     liveRows = [];
-    targetLabel.hidden = true;
     chartContainer.replaceChildren();
     if (!node || view === 'overview') return;
     const request = new AbortController();
@@ -173,15 +208,7 @@ export function createDetails(dialog, renderMetrics, renderNetwork) {
         showResourceCharts(liveRows);
         if (!hours) appendLive();
       } else {
-        const tasks = Array.isArray(result.tasks) ? result.tasks : [];
-        const targets = tasks.map(task => [task.id, task.name || '探测 ' + task.id]);
-        if (!targets.length) {
-          setMessage('这个节点还没有配置网络探测。');
-          return;
-        }
-        options(target, targets, tasks.find(task => task.default_on)?.id ?? tasks[0].id);
-        targetLabel.hidden = false;
-        showPingChart();
+        showPingChart(result);
       }
     } catch (error) {
       if (!request.signal.aborted) setMessage(error.requiresLogin ? '请登录后查看记录。' : '读取失败，切换时段可重试。');
@@ -192,10 +219,11 @@ export function createDetails(dialog, renderMetrics, renderNetwork) {
     view = next;
     find('#detail-overview').hidden = view !== 'overview';
     history.hidden = view === 'overview';
+    chartContainer.classList.toggle('is-ping', view === 'ping');
     for (const button of dialog.querySelectorAll('[data-detail-view]')) {
       button.setAttribute('aria-pressed', String(button.dataset.detailView === view));
     }
-    options(range, view === 'load' ? loadRanges : loadRanges.slice(1), view === 'load' ? 0 : 24);
+    options(range, view === 'load' ? [[0, '实时'], ...historyRanges] : historyRanges, view === 'load' ? 0 : 24);
     void fetchHistory();
   }
 
@@ -235,7 +263,6 @@ export function createDetails(dialog, renderMetrics, renderNetwork) {
     });
   }
   range.addEventListener('change', fetchHistory);
-  target.addEventListener('change', showPingChart);
   dialog.addEventListener('close', () => {
     pending?.abort();
     node = null;

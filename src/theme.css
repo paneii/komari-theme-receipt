@@ -135,7 +135,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #dcad6f; outline-offs
 }
 .ticket {
   position: relative;
-  perspective: 1200px;
+  perspective: 900px;
   width: 100%;
   max-width: 300px;
   padding: 0;
@@ -147,6 +147,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid #dcad6f; outline-offs
   user-select: none;
   cursor: pointer;
 }
+.ticket:focus-visible { outline: 2px dashed var(--ink); }
+:root[data-ticket-pointer] .ticket:focus-visible { outline: none; }
 .ticket:hover, .ticket:focus-visible, .ticket.is-opening, .ticket.is-dragging { z-index: 2; }
 .ticket.is-dragging { cursor: grabbing; }
 .ticket-visual {
@@ -157,10 +159,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid #dcad6f; outline-offs
   flex-direction: column;
   aspect-ratio: 1 / 1.96;
   filter: drop-shadow(3px 4px 4px #140a06a8) drop-shadow(10px 13px 10px #1c100c77);
-  transform: rotateX(var(--pitch, 0deg)) rotateY(var(--yaw, 0deg));
+  transform: translateY(var(--lift, 0px)) rotateX(var(--pitch, 0deg)) rotateY(var(--yaw, 0deg)) scale(var(--hover-scale, 1));
   transition: transform .38s cubic-bezier(.19, 1, .28, 1), filter .24s ease;
 }
-.ticket.is-lit .ticket-visual { transition-duration: .13s, .24s; }
+.ticket.is-lit .ticket-visual { --lift: -6px; --hover-scale: 1.02; transition-duration: .13s, .24s; }
 .ticket:hover .ticket-visual, .ticket:focus-visible .ticket-visual {
   filter: drop-shadow(4px 7px 5px #140a068c) drop-shadow(13px 19px 13px #1c100c85);
 }
@@ -293,12 +295,18 @@ dialog[open] { animation: unfold .34s ease-out both; transform-origin: 50% 0; }
 .history-controls select { background: var(--paper); max-width: 52vw; }
 #history-status { color: var(--paper-muted); font: 500 13px var(--sans); }
 .history-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.chart, .ping-summary { margin: 0; padding: 10px; border: 1px solid #a6968066; border-radius: 4px; }
+.chart, .ping-targets { margin: 0; padding: 10px; border: 1px solid #a6968066; border-radius: 4px; }
 .chart-heading { font: 700 13px var(--sans); margin-bottom: 7px; }
 .chart-plot { display: block; width: 100%; }
 .chart-legend { display: flex; flex-wrap: wrap; column-gap: 9px; row-gap: 4px; color: var(--paper-muted); margin: 5px 0 0; font-size: 10px; }
 .chart-key::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--series); margin-right: 4px; }
-#detail-history:has(.ping-summary) .history-charts > * { grid-column: 1 / -1; }
+.history-charts.is-ping > * { grid-column: 1 / -1; }
+.ping-targets { min-width: 0; overflow-x: auto; }
+.ping-targets table { width: 100%; border-collapse: collapse; font-size: 11px; white-space: nowrap; }
+.ping-targets :is(th, td) { padding: 7px 9px; text-align: right; }
+.ping-targets :is(th, td):first-child { text-align: left; }
+.ping-targets thead th { color: var(--paper-muted); font-weight: 500; }
+.ping-targets tbody tr { border-top: 1px dashed #a6968066; }
 .detail-body .metrics { display: grid; gap: 8px; }
 .network { display: grid; grid-template-columns: .8fr 1fr 1fr; gap: 0 7px; margin-top: 18px; }
 .network-heading, .network-label, .network-value { padding: 7px 0; font-size: 11px; }

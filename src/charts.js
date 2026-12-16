@@ -1,6 +1,7 @@
 import { bytes, finite, percent } from './komari.js';
 
 const colors = ['#914c26', '#2a6d67'];
+const probeColors = ['#2e68aa', '#ad4c1f', '#22835d', '#864aa3', '#b13258', '#877120', '#00828e', '#685eae'];
 const percentage = value => value.toFixed(1) + '%';
 const integer = value => Math.round(value).toLocaleString('zh-CN');
 const milliseconds = value => value.toFixed(0) + ' ms';
@@ -17,7 +18,6 @@ export const resourceCharts = [
   ['连接数', [['TCP', record => finite(record.connections) ? Math.max(0, record.connections - (record.connections_udp || 0)) : null], ['UDP', record => record.connections_udp]], integer],
   ['进程数', [['进程', record => record.process]], integer],
 ];
-export const pingChart = ['探测延迟', [['延迟', record => record.value]], milliseconds];
 
 export function chartRows(records) {
   return Array.isArray(records)
@@ -28,7 +28,7 @@ export function chartRows(records) {
 
 const clock = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const dateClock = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const valueAt = (series, index) => series.values[index];
+const available = point => finite(point?.value) && point.value >= 0;
 
 function element(tag, className, label) {
   const node = document.createElement(tag);
@@ -40,9 +40,39 @@ function element(tag, className, label) {
 export function createChart(definition, rows, hardware) {
   const [title, lines, format, ceiling = 0] = definition;
   const series = lines.map(([label, extract], i) => ({
-    label, color: colors[i], values: rows.map(row => extract(row, hardware)),
-  })).filter(line => line.values.some(value => finite(value) && value >= 0));
-  if (!series.length) return null;
+    label, color: colors[i], points: rows.map(row => ({ timestamp: row.timestamp, value: extract(row, hardware) })),
+  })).filter(line => line.points.some(available));
+  return plotChart(title, series, format, ceiling);
+}
+
+export function createPingChart(tasks, records) {
+  const pointsByTask = new Map(tasks.map(task => [String(task.id), []]));
+  for (const row of chartRows(records)) {
+    pointsByTask.get(String(row.task_id))?.push(row);
+  }
+  const series = tasks.map((task, i) => ({
+    label: task.name,
+    color: task.color ?? probeColor(i),
+    points: pointsByTask.get(String(task.id)),
+    interval: task.interval,
+  }));
+  return plotChart('探测延迟', series, milliseconds, 0);
+}
+
+export function probeColor(index) {
+  return probeColors[index] ?? 'hsl(' + Math.round(index * 137.508 % 360) + ' 65% 36%)';
+}
+
+function plotChart(title, series, format, ceiling) {
+  if (!series.some(line => line.points.some(available))) return null;
+  for (const line of series) {
+    const distances = line.points.slice(1).map((point, i) => point.timestamp - line.points[i].timestamp)
+      .filter(distance => distance > 0).sort((a, b) => a - b);
+    const median = distances[Math.floor(distances.length / 2)];
+    const cadence = line.interval > 0 ? Math.max((median ?? 0), line.interval * 1000) : median;
+    line.maxGap = cadence ? cadence * 3 : Infinity;
+    line.latest = line.points.findLast(available);
+  }
 
   const figure = element('figure', 'chart');
   const heading = element('figcaption', 'chart-heading', title);
@@ -57,15 +87,23 @@ export function createChart(definition, rows, hardware) {
   const ink = getComputedStyle(document.documentElement).getPropertyValue('--paper-muted').trim();
   const context = canvas.getContext('2d');
   const left = 92, top = 12, right = 704, bottom = 166;
-  const first = rows[0].timestamp;
-  const span = Math.max(1, rows.at(-1).timestamp - first);
+  const nonempty = series.filter(line => line.points.length);
+  const first = Math.min(...nonempty.map(line => line.points[0].timestamp));
+  const last = Math.max(...nonempty.map(line => line.points.at(-1).timestamp));
+  const span = Math.max(1, last - first);
   const timeLabel = span >= 86400000 ? dateClock : clock;
-  const x = row => left + (row.timestamp - first) * (right - left) / span;
-  const max = Math.max(1, ceiling, ...series.flatMap(line => line.values.filter(finite)));
+  const x = timestamp => left + (timestamp - first) * (right - left) / span;
+  const max = series.reduce((highest, line) => line.points.reduce(
+    (value, point) => available(point) ? Math.max(value, point.value) : value, highest,
+  ), Math.max(1, ceiling));
   const y = value => bottom - value * (bottom - top) / max;
-  const distances = rows.slice(1).map((row, i) => row.timestamp - rows[i].timestamp)
-    .filter(distance => distance > 0).sort((a, b) => a - b);
-  const maxGap = distances.length ? distances[Math.floor(distances.length / 2)] * 3 : Infinity;
+
+  function closestPoint(line, timestamp) {
+    if (timestamp === null) return line.latest;
+    const closest = line.points.reduce((best, point) =>
+      !best || Math.abs(point.timestamp - timestamp) < Math.abs(best.timestamp - timestamp) ? point : best, null);
+    return closest && Math.abs(closest.timestamp - timestamp) <= line.maxGap ? closest : null;
+  }
 
   function draw(active = null) {
     context.clearRect(0, 0, canvas.width, canvas.height);
@@ -84,48 +122,55 @@ export function createChart(definition, rows, hardware) {
     context.textAlign = 'left';
     context.fillText(timeLabel.format(first), left, 191);
     context.textAlign = 'right';
-    context.fillText(timeLabel.format(rows.at(-1).timestamp), right, 191);
+    context.fillText(timeLabel.format(last), right, 191);
+    if (active !== null) {
+      context.strokeStyle = '#92745599';
+      context.beginPath();
+      context.moveTo(x(active), top);
+      context.lineTo(x(active), bottom);
+      context.stroke();
+    }
     for (const line of series) {
       context.strokeStyle = line.color;
       context.fillStyle = line.color;
       context.lineWidth = 2.3;
       context.beginPath();
       let previous = null;
-      rows.forEach((row, i) => {
-        const value = valueAt(line, i);
-        if (!finite(value) || value < 0) {
+      for (const point of line.points) {
+        if (!available(point)) {
           previous = null;
-          return;
+          continue;
         }
-        if (previous !== null && row.timestamp - previous <= maxGap) context.lineTo(x(row), y(value));
-        else context.moveTo(x(row), y(value));
-        previous = row.timestamp;
-      });
+        if (previous !== null && point.timestamp - previous <= line.maxGap) {
+          context.lineTo(x(point.timestamp), y(point.value));
+        } else {
+          context.moveTo(x(point.timestamp), y(point.value));
+        }
+        previous = point.timestamp;
+      }
       context.stroke();
-      const highlight = active ?? line.values.findLastIndex(value => finite(value) && value >= 0);
-      const value = valueAt(line, highlight);
-      if (finite(value) && value >= 0) {
+      const highlight = closestPoint(line, active);
+      if (available(highlight)) {
         context.beginPath();
-        context.arc(x(rows[highlight]), y(value), 3.6, 0, Math.PI * 2);
+        context.arc(x(highlight.timestamp), y(highlight.value), 3.6, 0, Math.PI * 2);
         context.fill();
       }
     }
     footer.replaceChildren(...series.map(line => {
-      const index = active ?? line.values.findLastIndex(value => finite(value) && value >= 0);
-      const value = valueAt(line, index);
-      const label = element('span', 'chart-key', line.label + ' ' + (finite(value) && value >= 0 ? format(value) : '—'));
+      const point = closestPoint(line, active);
+      const label = element('span', 'chart-key', line.label + ' ' + (available(point) ? format(point.value) : '—'));
       label.style.setProperty('--series', line.color);
       return label;
     }));
-    if (active !== null) footer.prepend(element('time', 'chart-time', timeLabel.format(rows[active].timestamp)));
+    if (active !== null) footer.prepend(element('time', 'chart-time', timeLabel.format(active)));
   }
 
   draw();
   canvas.addEventListener('pointermove', event => {
     const bounds = canvas.getBoundingClientRect();
     const cursor = (event.clientX - bounds.left) * canvas.width / bounds.width;
-    const closest = rows.reduce((best, row, i) => Math.abs(x(row) - cursor) < Math.abs(x(rows[best]) - cursor) ? i : best, 0);
-    draw(closest);
+    const progress = Math.max(0, Math.min(1, (cursor - left) / (right - left)));
+    draw(first + progress * span);
   });
   canvas.addEventListener('pointerleave', () => draw());
   return figure;

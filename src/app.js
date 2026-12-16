@@ -18,6 +18,11 @@ let openingTicket = null;
 let detailId = null;
 const details = createDetails(dialog, metricHtml, networkHtml);
 
+document.addEventListener('pointerdown', () => root.setAttribute('data-ticket-pointer', ''), true);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Tab') root.removeAttribute('data-ticket-pointer');
+}, true);
+
 function randomSource(seed) {
   return () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -158,8 +163,8 @@ function connectTicket(ticket, currentNode) {
     const { left, top, width, height } = ticket.getBoundingClientRect();
     const x = Math.max(0, Math.min(1, (event.clientX - left) / width));
     const y = Math.max(0, Math.min(1, (event.clientY - top) / height));
-    visual.style.setProperty('--pitch', (0.5 - y) * 13 + 'deg');
-    visual.style.setProperty('--yaw', (x - 0.5) * 17 + 'deg');
+    visual.style.setProperty('--pitch', (0.5 - y) * 20 + 'deg');
+    visual.style.setProperty('--yaw', (x - 0.5) * 42 + 'deg');
     visual.style.setProperty('--light-x', x * 100 + '%');
     visual.style.setProperty('--light-y', y * 100 + '%');
     ticket.classList.add('is-lit');
