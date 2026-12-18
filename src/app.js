@@ -10,6 +10,15 @@ const ticketTemplate = document.querySelector('#ticket-template');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const feedState = document.querySelector('#feed-state');
 const cards = new Map();
+const receiptFooters = [
+  'THANK YOU FOR PINGING',
+  'NO REFUNDS ON DOWNTIME',
+  'KEEP THIS RECEIPT FOR DEBUGGING',
+  'ALL PACKETS DELIVERED',
+  'SERVED FRESH 24/7',
+  'PLEASE PING AGAIN',
+];
+const footerByNode = new Map();
 let nodes = [];
 let visibleCards = [];
 let groupButtons = [];
@@ -314,6 +323,26 @@ function updateTicket(entry, node) {
   select('.barcode-id').textContent = node.ticketCode;
 }
 
+function receiptFooter(nodeId) {
+  if (footerByNode.has(nodeId)) return footerByNode.get(nodeId);
+  const storageKey = 'node-atlas-receipt-footer:' + nodeId;
+  let lastFooter;
+  try {
+    lastFooter = sessionStorage.getItem(storageKey);
+  } catch {
+    // A private or restricted browser may block storage.
+  }
+  const options = receiptFooters.filter(footer => footer !== lastFooter);
+  const footer = options[Math.floor(Math.random() * options.length)];
+  footerByNode.set(nodeId, footer);
+  try {
+    sessionStorage.setItem(storageKey, footer);
+  } catch {
+    // The current page still keeps its selected footer in memory.
+  }
+  return footer;
+}
+
 function renderCards() {
   const visible = [];
   const ids = new Set(nodes.map(node => node.id));
@@ -328,6 +357,7 @@ function renderCards() {
       entry = { ticket, node: null };
       cards.set(node.id, entry);
       ticket.querySelector('.barcode').dataset.seed = index + 1;
+      ticket.querySelector('.receipt-footer').textContent = receiptFooter(node.id);
       connectTicket(ticket, () => entry.node);
       drawBarcode(ticket.querySelector('.barcode'));
     }
