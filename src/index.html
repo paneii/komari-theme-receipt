@@ -51,7 +51,16 @@
       </div>
       <section id="detail-overview" aria-label="实例概览">
         <h3>实例信息</h3>
-        <dl class="detail-info" id="detail-info"></dl>
+        <div class="detail-specs" id="detail-info">
+          <section aria-labelledby="detail-system-heading">
+            <h4 id="detail-system-heading">硬件与系统</h4>
+            <dl class="detail-info" id="detail-system"></dl>
+          </section>
+          <section aria-labelledby="detail-runtime-heading">
+            <h4 id="detail-runtime-heading">容量与运行</h4>
+            <dl class="detail-info" id="detail-runtime"></dl>
+          </section>
+        </div>
         <h3>资源使用</h3>
         <div class="metrics" id="detail-metrics"></div>
         <h3>网络与流量</h3>
@@ -60,7 +69,7 @@
       </section>
       <section id="detail-history" aria-label="历史监控" hidden>
         <div class="history-controls">
-          <label>时段 <select id="history-range"></select></label>
+          <label>时段 <span class="history-select"><select id="history-range"></select></span></label>
         </div>
         <p id="history-status" role="status" hidden></p>
         <div id="history-charts" class="history-charts"></div>
@@ -74,12 +83,10 @@
         <span class="stock">
           <span class="receipt-heading">
             <span class="receipt-status"><span class="state"></span><span class="uptime"></span></span>
-            <span class="receipt-node">
-              <span class="node-name"></span>
-              <span class="receipt-origin">
-                <span>LOC: <span class="region-code"></span></span>
-                <span>OS: <span class="system-name"></span></span>
-              </span>
+            <span class="node-name"></span>
+            <span class="receipt-origin">
+              <span>LOC: <span class="region-code"></span></span>
+              <span>OS: <span class="system-name"></span></span>
             </span>
           </span>
           <span class="receipt-section receipt-stats">

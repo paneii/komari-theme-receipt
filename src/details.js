@@ -57,26 +57,29 @@ function trafficLimit(node) {
   return finite(used) ? description + ' · 已用 ' + (used / limit * 100).toFixed(1) + '%' : description;
 }
 
-function hardwareRows(node) {
+function instanceRows(node) {
   const host = node.hardware;
   const stats = node.online ? node.snapshot : {};
   const cpu = [host.cpu_name, host.cpu_cores > 0 ? host.cpu_cores + ' 核' : ''].filter(Boolean).join(' · ');
-  return [
+  const system = [
     ['处理器', cpu],
     ['架构', host.arch],
     ['虚拟化', host.virtualization],
     ['GPU', host.gpu_name || stats.gpu_detailed_info?.map(gpu => gpu.name).filter(Boolean).join('、')],
     ['操作系统', node.system, osIcon(node.system)],
     ['内核', host.kernel_version],
+  ];
+  const runtime = [
     ['内存', capacity(stats.ram, stats.ram_total || host.mem_total)],
     ['交换空间', capacity(stats.swap, stats.swap_total || host.swap_total)],
     ['磁盘', capacity(stats.disk, stats.disk_total || host.disk_total)],
-    ['负载 1 / 5 / 15 分钟', [stats.load, stats.load5, stats.load15].map(load).join(' / ')],
+    ['负载 1/5/15 分钟', [stats.load, stats.load5, stats.load15].map(load).join(' / ')],
     ['运行时长', node.uptime],
     ['最近上报', isoDate(node.snapshot?.time)],
     ['进程数', number(stats.process)],
     ['连接 TCP / UDP', number(finite(stats.connections) ? Math.max(0, stats.connections - (stats.connections_udp || 0)) : null) + ' / ' + number(stats.connections_udp)],
   ];
+  return { system, runtime };
 }
 
 function renderRows(list, rows) {
@@ -223,14 +226,16 @@ export function createDetails(dialog, renderMetrics, renderNetwork) {
     for (const button of dialog.querySelectorAll('[data-detail-view]')) {
       button.setAttribute('aria-pressed', String(button.dataset.detailView === view));
     }
-    options(range, view === 'load' ? [[0, '实时'], ...historyRanges] : historyRanges, view === 'load' ? 0 : 24);
+    options(range, view === 'load' ? [[0, '实时'], ...historyRanges] : historyRanges, view === 'load' ? 0 : 3);
     void fetchHistory();
   }
 
   function renderOverview() {
     find('#detail-metrics').innerHTML = renderMetrics(node.usage);
     find('#detail-network').innerHTML = renderNetwork(node);
-    renderRows(find('#detail-info'), hardwareRows(node));
+    const { system, runtime } = instanceRows(node);
+    renderRows(find('#detail-system'), system);
+    renderRows(find('#detail-runtime'), runtime);
     renderRows(find('#detail-traffic'), [['流量限额', trafficLimit(node)]]);
   }
 
